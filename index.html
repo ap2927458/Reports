@@ -109,6 +109,8 @@ details[open] summary::after{transform:rotate(45deg)}
 .tx p{margin:0;white-space:pre-wrap}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{padding:6px 16px;border-radius:99px;background:rgba(241,90,45,.14);border:1px solid var(--line);font-size:.93rem}
+.ring.dr .pc{font-size:1.95rem;line-height:50px;height:50px;margin-top:-81px;color:var(--brand2)}
+.ring.dr .nm{margin-top:32px}
 .note{text-align:center;color:var(--mute);font-size:.8rem;margin-top:22px}
 .empty{text-align:center;color:var(--mute);padding:40px 0}
 .nav{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);left:50%;transform:translateX(-50%);display:none;align-items:center;gap:2px;padding:6px;border-radius:28px;z-index:20}
@@ -213,19 +215,24 @@ function blocks(n){return String(n||"").split(/\n\s*ـ{5,}\s*\n/).filter(functio
 function a2(s){return String(s).replace(/[٠-٩]/g,function(c){return "٠١٢٣٤٥٦٧٨٩".indexOf(c)})}
 function gv(t,re){var m=t.match(re);return m?m[1].trim():""}
 function nv(t,re){var m=t.match(re);return m?+a2(m[1]).replace(/[,،]/g,""):null}
-function dayView(raw,name){
- var t=raw.trim(),day=gv(t,/اليوم\s*([\d٠-٩]+)/),date=gv(t,/التاريخ:\s*(.+)/),
- note=gv(t,/التقرير:\s*([\s\S]*?)(?=\n\s*تم نحت:|$)/),
- c=nv(t,/تم نحت:\s*([\d٠-٩.,،]+)/),g=nv(t,/تم تلصيق:\s*([\d٠-٩.,،]+)/),
- rc=nv(t,/باقي النحت:\s*([\d٠-٩.,،]+)/),rg=nv(t,/باقي التلصيق:\s*([\d٠-٩.,،]+)/),
- w=gv(t,/المطامطه:\s*([\s\S]*)$/);
- var T=[[c,"تم نحت اليوم",1],[g,"تم تلصيق اليوم",1],[rc,"باقي النحت",0],[rg,"باقي التلصيق",0]].filter(function(x){return x[0]!==null});
+function dring(v,t,nm){var p=t?Math.min(100,Math.round(v/t*100)):100,C=2*Math.PI*44;
+ return '<div class="glass ring dr"><svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="44" fill="none" stroke-width="8"/><circle class="pg" cx="50" cy="50" r="44" fill="none" stroke-width="8" stroke-dasharray="'+C+'" stroke-dashoffset="'+C+'" data-to="'+(C*(1-p/100))+'"/></svg><div class="pc" data-n="'+v+'">'+fmt(v)+'</div><div class="nm">'+nm+'</div>'+(t?'<div class="sb">'+fmt(p)+'٪ من إجمالي الألواح</div>':'')+'</div>'}
+function dayView(raw,name,d){
+ var t=raw.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\u061c]/g,"").trim(),N="([\\d٠-٩][\\d٠-٩.,،٬٫]*)";
+ function nn(re){var m=t.match(new RegExp(re));return m?+a2(m[1]).replace(/[,،٬]/g,"").replace("٫","."):null}
+ var day=gv(t,/اليوم\s*([\d٠-٩]+)/),date=gv(t,/التاريخ\s*[:：]\s*(.+)/),
+ note=gv(t,/التقرير\s*[:：]\s*([\s\S]*?)(?=\n\s*تم\s*نحت|\n\s*تم\s*تلصيق|$)/),
+ c=nn("تم\\s*نحت\\s*[:：]?\\s*"+N),g=nn("تم\\s*تلصيق\\s*[:：]?\\s*"+N),
+ w=gv(t,/المطامطه\s*[:：]\s*([\s\S]*)$/),tot=d&&d.total?d.total:0;
  var o='<div class="glass dh"><div class="cn">'+esc(name)+'</div>'+(day?'<span class="dn">اليوم '+fmt(+a2(day))+'</span>':'')+(date?'<div class="dt">'+I.week+'<span>'+esc(date)+'</span></div>':'')+'</div>';
- if(T.length)o+='<div class="dg">'+T.map(function(x){return '<div class="glass tile'+(x[2]?' a':'')+'"><b data-n="'+x[0]+'">'+fmt(x[0])+'</b><span>'+x[1]+'</span></div>'}).join("")+'</div>';
+ var R=[[c,"نحت اليوم"],[g,"تلصيق اليوم"]].filter(function(x){return x[0]!==null});
+ if(R.length)o+='<div class="rings">'+R.map(function(x){return dring(x[0],tot,x[1])}).join("")+'</div>';
+ var S=[];if(d&&d.carved!=null)S.push([d.carved,"إجمالي النحت"]);if(d&&d.glued!=null)S.push([d.glued,"إجمالي التلصيق"]);
+ if(S.length)o+='<div class="dg">'+S.map(function(x){return '<div class="glass tile"><b data-n="'+x[0]+'">'+fmt(x[0])+'</b><span>'+x[1]+'</span></div>'}).join("")+'</div>';
  if(note)o+='<div class="glass tx"><h3>التقرير</h3><p>'+esc(note)+'</p></div>';
  var ws=w.split(/[\n,،]+/).map(function(s){return s.replace(/^[-•\s]+/,"").trim()}).filter(Boolean);
  if(ws.length)o+='<div class="glass tx"><h3>المطامطه</h3><div class="chips">'+ws.map(function(s){return '<span class="chip">'+esc(s)+'</span>'}).join("")+'</div></div>';
- if(!day&&!date&&!note&&!T.length)o+='<div class="glass tx"><p>'+esc(t)+'</p></div>';
+ if(!day&&!date&&!note&&!R.length)o+='<div class="glass tx"><p>'+esc(t)+'</p></div>';
  return o}
 function report(id,type,kind){
  loadR(id).then(function(d){
@@ -233,7 +240,7 @@ function report(id,type,kind){
   if(!d){show(topbar("تعذر التحميل",back)+'<div class="empty">لم يتم العثور على بيانات هذا التقرير</div>');return}
   var b=blocks(d.notes),h=topbar(d.name,back);
   if(type==="day"){
-   h+='<div class="rep-head"><h1>التقرير اليومي</h1><p>آخر تقرير مسجل</p></div>'+(b.length?dayView(b[b.length-1],d.name):'<div class="empty">لا توجد تقارير</div>');
+   h+='<div class="rep-head"><h1>التقرير اليومي</h1><p>آخر تقرير مسجل</p></div>'+(b.length?dayView(b[b.length-1],d.name,d):'<div class="empty">لا توجد تقارير</div>');
   }else if(type==="full"){
    h+='<div class="rep-head"><h1>التقرير المفصل</h1><p>'+fmt(b.length)+' تقرير</p></div><div class="tl">'+b.map(function(s){return '<div class="rep"><pre>'+esc(s.trim())+'</pre></div>'}).join("")+'</div>';
   }else{
